@@ -172,16 +172,17 @@ test('Play native build policy excludes its existing browser host', () => {
   assert.doesNotMatch(runtimeSources, /js\/play_browser|Source\/ui_js|generated Play\.wasm/);
 });
 
-test('framework lock names the tested 0.9.2 release exactly', () => {
+test('framework lock names the tested 0.9.4 release exactly', () => {
   const lock = readJson('framework-lock.json');
-  assert.equal(lock.version, '0.9.2');
+  assert.equal(lock.version, '0.9.4');
   assert.equal(lock.status, 'released');
   assert.match(lock.commit, /^[0-9a-f]{40}$/);
-  assert.equal(lock.commit, '53bc7e6eeef1ae35dcf3b25dea4e3ec0ab46726f');
+  assert.equal(lock.commit, 'c4ad3b9e075f881d32f044299fbfeee703a9169d');
   assert.ok(lock.requiredContracts.includes('variant-scoped-persistence'));
   assert.ok(lock.requiredContracts.includes('launch-card-controller-connection'));
   assert.ok(lock.requiredContracts.includes('media-library-provisioning'));
   assert.ok(lock.requiredContracts.includes('atomic-multi-file-media'));
   assert.ok(lock.requiredContracts.includes('selected-media-browser-cache'));
   assert.ok(lock.requiredContracts.includes('bounded-storage-durability'));
+  assert.ok(lock.requiredContracts.includes('direct-media-selection'));
 });

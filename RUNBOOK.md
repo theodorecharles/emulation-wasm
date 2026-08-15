@@ -59,7 +59,9 @@ and a keyboard-only launch.
 Build only the Nestopia static JG archive and the shared host. Start with `.nes`
 media. Confirm mapper database lookup, 60/50 Hz timing, audio unlock, SRAM,
 states, fullscreen, and controller mapping. Add FDS only after standard carts
-pass. The locked core currently compiles into an Emscripten static archive via
+pass. Standard cartridges require no firmware. FDS must remain unavailable
+until its media policy conditionally requests and validates `disksys.rom`.
+The locked core currently compiles into an Emscripten static archive via
 `scripts/build-native-core.sh`; the shared host is the remaining runtime step.
 
 ### 5. SNES
@@ -67,7 +69,9 @@ pass. The locked core currently compiles into an Emscripten static archive via
 Build the bsnes static JG archive with its balanced defaults. Resolve libco for
 Emscripten, then measure real frame time. Confirm variable-height framebuffer,
 audio pacing, SRAM, states, and standard pad. Add special firmware and alternate
-input devices later. The locked core currently compiles into an Emscripten
+input devices later. Standard cartridges require no firmware; enhancement-chip
+firmware must be requested only for media that identifies the relevant chip.
+The locked core currently compiles into an Emscripten
 static archive. The repeatable build enables the vendored samplerate library
 and creates the nested object directory omitted by its upstream build rule.
 
@@ -76,6 +80,9 @@ and creates the nested object directory omitted by its upstream build rule.
 Build only Mednafen modules needed by the JG PlayStation target. Provision a
 CUE and every referenced track atomically. Confirm firmware discovery,
 DualShock buttons and sticks, memory cards, disc audio, states, and disc change.
+The fixed firmware policy currently requires 512 KiB `scph5500.bin`,
+`scph5501.bin`, and `scph5502.bin`; the setup card captures and validates them
+before launch.
 Measure sustained browser frame time before enabling filters. The first cross
 compile has completed Autoconf configuration and entered C++ compilation. The
 current hard gate is provisioning pinned FLAC, Zstandard, and LZO libraries for
@@ -89,7 +96,7 @@ Build Play!'s native core while excluding the locked web paths in
 `source-lock.json`. Implement block-based disc access before attempting a full
 game. Validate the GS renderer with a small test executable, then boot one disc.
 Measure CPU, memory, audio underruns, and cache growth. Do not mark the variant
-Live on a boot-logo-only result.
+Live on a boot-logo-only result. Play! does not require a PS2 BIOS image.
 
 ## Build commands
 

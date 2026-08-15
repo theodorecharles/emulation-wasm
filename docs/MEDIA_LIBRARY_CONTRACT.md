@@ -1,7 +1,7 @@
 # Media-library integration
 
 This repository consumes the generic private media library released by
-`wasm-game-framework` 0.9.2. Format logic remains entirely in
+`wasm-game-framework` 0.9.4. Format logic remains entirely in
 `web/data-validator.mjs`; the framework does not recognize console systems,
 extensions, CUE sheets, tracks, cartridges, or disc images.
 
@@ -38,6 +38,11 @@ mount-ready entries, validation result, and its private versioned cache. Only
 that entry remains in the browser cache. Selection changes clear the old entry.
 NES, SNES, and currently bounded PS1 media can mount read-only through
 `mountOwnerFiles(..., { preservePaths: true })`.
+
+Normal deployments keep the console selector followed by the media selector.
+An optional `?game=<variant>&media=<entry-id>` URL opens a known entry directly,
+while `WASM_GAME_MEDIA=<entry-id>` locks a deployment to that entry and hides
+only the media selector. Unknown explicit IDs fail closed.
 
 The NES and SNES adapter makes the runtime surface visible in a loading state
 before SDL creates its window. This is required because a hidden canvas has

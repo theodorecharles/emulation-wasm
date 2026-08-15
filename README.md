@@ -52,6 +52,22 @@ selected controller and launcher preferences. Restore completes before a core
 starts, writes are debounced and periodic, and page-hide triggers a final
 flush. ROM, disc-image, and firmware storage is separate from mutable save data.
 
+## Firmware
+
+The setup card collects firmware through the same private provisioning flow as
+game media. Current requirements are deliberately small:
+
+- NES and standard SNES cartridges require no firmware.
+- PlayStation requires the 512 KiB regional system images `scph5500.bin`
+  (Japan), `scph5501.bin` (North America), and `scph5502.bin` (Europe). The
+  manifest declares and validates all three before the PS1 runtime is enabled.
+- PlayStation 2 uses Play!'s high-level system implementation and requires no
+  BIOS image.
+
+Famicom Disk System and SNES cartridges that depend on separate enhancement
+firmware are not enabled yet. When those media types are added, their firmware
+will be conditional manifest input requested only for affected games.
+
 No ROM, disc image, firmware image, memory card, or save file is tracked or
 included in a container image. Framework 0.9 now provides fixed firmware
 provisioning plus a private selectable media library. Cartridge or disc entries
@@ -81,8 +97,10 @@ Emscripten builds of FLAC, Zstandard, and LZO plus a PS1-only source target.
 PS2 still needs its new native host, random-access disc transport, and browser
 renderer seam. Neither target emits a placeholder runtime.
 
-The framework lock is finalized at 0.9.2, commit
-`53bc7e6eeef1ae35dcf3b25dea4e3ec0ab46726f`.
+The framework lock is finalized at 0.9.4, commit
+`c4ad3b9e075f881d32f044299fbfeee703a9169d`. The normal suite keeps the
+console-then-game picker. Deployments may optionally open a known entry with a
+`?game=<variant>&media=<entry-id>` URL or lock one with `WASM_GAME_MEDIA`.
 
 ```bash
 npm test
