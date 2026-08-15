@@ -1,7 +1,7 @@
 {
   "name": "wasm-game-framework",
-  "version": "0.9.0",
-  "commit": "41df52eefa77a0ad529914ff6150c5f137f259ac",
+  "version": "0.9.1",
+  "commit": "68bfbd1dbc0104084c7760e486b7437d4c7bb90e",
   "status": "released",
   "requiredContracts": [
     "variant-scoped-persistence",

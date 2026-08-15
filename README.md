@@ -75,8 +75,8 @@ Zstandard, and LZO plus a PS1-only source target. PS2 still needs its new native
 host, random-access disc transport, and browser renderer seam.
 
 A variant becomes image-buildable only after its native host produces both
-`emulator.js` and `emulator.wasm`. The framework lock is finalized at 0.9.0,
-commit `41df52eefa77a0ad529914ff6150c5f137f259ac`.
+`emulator.js` and `emulator.wasm`. The framework lock is finalized at 0.9.1,
+commit `68bfbd1dbc0104084c7760e486b7437d4c7bb90e`.
 
 ```bash
 npm test

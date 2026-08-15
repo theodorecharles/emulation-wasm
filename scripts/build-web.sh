@@ -11,7 +11,7 @@ esac
 framework_status="$(node -p "require('${repo_dir}/framework-lock.json').status")"
 framework_commit="$(node -p "require('${repo_dir}/framework-lock.json').commit || ''")"
 if [[ "${framework_status}" != "released" || ! "${framework_commit}" =~ ^[0-9a-f]{40}$ ]]; then
-  printf 'wasm-game-framework 0.9.0 release lock is not finalized; persistence, controllers, and media-library provisioning are required.\n' >&2
+  printf 'wasm-game-framework 0.9.1 release lock is not finalized; persistence, controllers, and media-library provisioning are required.\n' >&2
   exit 1
 fi
 

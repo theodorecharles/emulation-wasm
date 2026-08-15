@@ -1,7 +1,7 @@
 # Media-library integration
 
 This repository consumes the generic private media library released by
-`wasm-game-framework` 0.9.0. Format logic remains entirely in
+`wasm-game-framework` 0.9.1. Format logic remains entirely in
 `web/data-validator.mjs`; the framework does not recognize console systems,
 extensions, CUE sheets, tracks, cartridges, or disc images.
 
