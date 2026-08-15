@@ -20,6 +20,7 @@ npm run audit:sources
 # Current reproducible native compilation milestones:
 VARIANT=nes EMSDK_DIR=/path/to/emsdk npm run build:core
 VARIANT=snes EMSDK_DIR=/path/to/emsdk npm run build:core
+VARIANT=ps1 EMSDK_DIR=/path/to/emsdk npm run build:core
 ```
 
 `fetch-sources.sh` creates detached, exact-revision checkouts beneath ignored
@@ -77,18 +78,28 @@ and creates the nested object directory omitted by its upstream build rule.
 
 ### 6. PlayStation
 
-Build only Mednafen modules needed by the JG PlayStation target. Provision a
-CUE and every referenced track atomically. Confirm firmware discovery,
+Build the pinned Mednafen JG archive and expose only its PlayStation system
+through the browser host. Provision a CUE and every referenced BIN track
+atomically. Confirm firmware discovery,
 DualShock buttons and sticks, memory cards, disc audio, states, and disc change.
-The fixed firmware policy currently requires 512 KiB `scph5500.bin`,
-`scph5501.bin`, and `scph5502.bin`; the setup card captures and validates them
-before launch.
-Measure sustained browser frame time before enabling filters. The first cross
-compile has completed Autoconf configuration and entered C++ compilation. The
-current hard gate is provisioning pinned FLAC, Zstandard, and LZO libraries for
-Emscripten, followed by reducing the upstream all-systems archive to PS1-only.
-Framework 0.9 already installs CUE/track bundles atomically and caches only the
-selected disc; do not replace that with a title-specific uploader.
+The fixed policy captures one 512 KiB firmware image under a recognized common
+filename; the adapter mounts that image under all three regional names expected
+by Mednafen before launch. The Emscripten build uses Mednafen's vendored
+Zstandard and minilzo sources. FLAC-backed audio tracks are outside the first
+CUE/BIN milestone. Measure sustained browser frame time before enabling
+filters. Framework 0.9 installs CUE/track bundles atomically and caches only
+the selected disc; do not replace that with a title-specific uploader.
+
+Checkpoint boundary: the pinned all-module archive compiled and linked into a
+threaded PlayStation browser runtime without embedding firmware or disc data.
+The subsequent PSX-only source filter applies cleanly, but its final clean
+archive rebuild was stopped before completion; reproduce it with
+`VARIANT=ps1 EMSDK_DIR=/path/to/emsdk npm run build:core`, followed by the PS1
+`build-web.sh` command below. Runtime verification also remains blocked on a
+supplied 512 KiB firmware image and atomic CUE/BIN set. Run the acceptance
+matrix below, including sustained frame/audio observation, both analog sticks,
+memory-card data after a full browser restart, and save-state restore. Until
+those checks pass, keep the PlayStation variant **Still in development**.
 
 ### 7. PlayStation 2
 

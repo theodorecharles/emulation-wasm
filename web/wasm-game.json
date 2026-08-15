@@ -113,8 +113,8 @@
       },
       "media": {
         "library": true,
-        "extensions": ["cue", "bin", "chd", "m3u"],
-        "firmware": ["scph5500.bin", "scph5501.bin", "scph5502.bin"]
+        "extensions": ["cue", "bin"],
+        "firmware": ["PlayStation firmware (512 KiB)"]
       },
       "pwa": {
         "id": "/apps/emulation/ps1",

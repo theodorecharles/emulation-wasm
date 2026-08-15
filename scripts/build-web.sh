@@ -37,5 +37,9 @@ cmake --build "${build_dir}" --parallel
 mkdir -p "${output_dir}"
 cp "${build_dir}/emulator.js" "${build_dir}/emulator.wasm" "${output_dir}/"
 node --check "${output_dir}/emulator.js"
-wasm-validate "${output_dir}/emulator.wasm"
+if [[ "${variant}" == "ps1" ]]; then
+  wasm-validate --enable-threads "${output_dir}/emulator.wasm"
+else
+  wasm-validate "${output_dir}/emulator.wasm"
+fi
 printf 'built %s native runtime\n' "${variant}"

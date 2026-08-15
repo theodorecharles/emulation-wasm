@@ -28,10 +28,17 @@ constexpr size_t kAudioRingFrames = 48000 * 2;
 #if defined(EMULATION_VARIANT_NES)
 constexpr emulation_system kBuiltSystem = EMULATION_SYSTEM_NES;
 constexpr const char *kSystemName = "nes";
+constexpr const char *kCoreSystemName = "nes";
 constexpr unsigned kMaxCatchupFrames = 3;
 #elif defined(EMULATION_VARIANT_SNES)
 constexpr emulation_system kBuiltSystem = EMULATION_SYSTEM_SNES;
 constexpr const char *kSystemName = "snes";
+constexpr const char *kCoreSystemName = "snes";
+constexpr unsigned kMaxCatchupFrames = 1;
+#elif defined(EMULATION_VARIANT_PS1)
+constexpr emulation_system kBuiltSystem = EMULATION_SYSTEM_PS1;
+constexpr const char *kSystemName = "ps1";
+constexpr const char *kCoreSystemName = "psx";
 constexpr unsigned kMaxCatchupFrames = 1;
 #else
 #error A Jolly Good emulation variant must be selected
@@ -82,6 +89,7 @@ struct Host {
     std::string media_filename;
     std::string media_md5 = "00000000000000000000000000000000";
     std::string persistent_root;
+    std::string firmware_root;
     std::string config_path;
     std::string save_path;
     std::string state_path;
@@ -377,6 +385,41 @@ std::string state_file(unsigned slot) {
     return host.state_path + "/slot" + std::to_string(std::min(slot, 99u)) + ".state";
 }
 
+unsigned core_button_index(emulation_button button) {
+    switch (button) {
+        case EMULATION_BUTTON_DPAD_UP: return 0;
+        case EMULATION_BUTTON_DPAD_DOWN: return 1;
+        case EMULATION_BUTTON_DPAD_LEFT: return 2;
+        case EMULATION_BUTTON_DPAD_RIGHT: return 3;
+#if defined(EMULATION_VARIANT_PS1)
+        case EMULATION_BUTTON_SELECT: return 4;
+        case EMULATION_BUTTON_START: return 5;
+        case EMULATION_BUTTON_FACE_NORTH: return 6;
+        case EMULATION_BUTTON_FACE_SOUTH: return 7;
+        case EMULATION_BUTTON_FACE_WEST: return 8;
+        case EMULATION_BUTTON_FACE_EAST: return 9;
+        case EMULATION_BUTTON_LEFT_SHOULDER: return 11;
+        case EMULATION_BUTTON_LEFT_TRIGGER: return 12;
+        case EMULATION_BUTTON_LEFT_STICK: return 13;
+        case EMULATION_BUTTON_RIGHT_SHOULDER: return 14;
+        case EMULATION_BUTTON_RIGHT_TRIGGER: return 15;
+        case EMULATION_BUTTON_RIGHT_STICK: return 16;
+#else
+        case EMULATION_BUTTON_SELECT: return 4;
+        case EMULATION_BUTTON_START: return 5;
+        case EMULATION_BUTTON_FACE_EAST: return 6;
+        case EMULATION_BUTTON_FACE_SOUTH: return 7;
+#if defined(EMULATION_VARIANT_SNES)
+        case EMULATION_BUTTON_FACE_NORTH: return 8;
+        case EMULATION_BUTTON_FACE_WEST: return 9;
+        case EMULATION_BUTTON_LEFT_SHOULDER: return 10;
+        case EMULATION_BUTTON_RIGHT_SHOULDER: return 11;
+#endif
+#endif
+        default: return static_cast<unsigned>(-1);
+    }
+}
+
 } // namespace
 
 extern "C" int emulation_host_boot(const emulation_boot_options *options) {
@@ -385,10 +428,23 @@ extern "C" int emulation_host_boot(const emulation_boot_options *options) {
     host.media_filename = base_filename(host.media_path);
     host.media_name = media_stem(host.media_filename);
     host.persistent_root = options->persistent_root;
+    host.firmware_root = options->firmware_path ? options->firmware_path : "/media";
+#if defined(EMULATION_VARIANT_PS1)
+    if (!options->firmware_path || !*options->firmware_path) {
+        std::fprintf(stderr, "[emulation-wasm] PlayStation firmware root was not supplied\n");
+        return 0;
+    }
+#endif
     host.config_path = options->config_path ? options->config_path : host.persistent_root + "/config";
     host.save_path = options->save_path ? options->save_path : host.persistent_root + "/saves";
     host.state_path = options->state_path ? options->state_path : host.persistent_root + "/states";
     if (!read_media(options->media_path)) return 0;
+
+    const jg_coreinfo_t *core = jg_get_coreinfo(kCoreSystemName);
+    if (!core || !core->sys || std::strcmp(core->sys, kCoreSystemName)) {
+        std::fprintf(stderr, "[emulation-wasm] Jolly Good core could not select system %s\n", kSystemName);
+        return 0;
+    }
 
     jg_set_cb_log(core_log);
     jg_set_cb_audio(core_audio, nullptr);
@@ -396,7 +452,8 @@ extern "C" int emulation_host_boot(const emulation_boot_options *options) {
     jg_set_cb_rumble(rumble_changed, nullptr);
 
     const jg_pathinfo_t paths{
-        host.persistent_root.c_str(), "/core", host.config_path.c_str(), "/media", host.save_path.c_str()
+        host.persistent_root.c_str(), "/core", host.config_path.c_str(),
+        host.firmware_root.c_str(), host.save_path.c_str()
     };
     jg_set_paths(paths);
     if (!jg_init()) {
@@ -478,24 +535,7 @@ extern "C" int emulation_host_run_frame(emulation_video_frame *video, emulation_
 
 extern "C" void emulation_host_set_button(unsigned port, emulation_button button, float value, int pressed) {
     if (port >= kPorts) return;
-    unsigned index = static_cast<unsigned>(-1);
-    switch (button) {
-        case EMULATION_BUTTON_DPAD_UP: index = 0; break;
-        case EMULATION_BUTTON_DPAD_DOWN: index = 1; break;
-        case EMULATION_BUTTON_DPAD_LEFT: index = 2; break;
-        case EMULATION_BUTTON_DPAD_RIGHT: index = 3; break;
-        case EMULATION_BUTTON_SELECT: index = 4; break;
-        case EMULATION_BUTTON_START: index = 5; break;
-        case EMULATION_BUTTON_FACE_EAST: index = 6; break;
-        case EMULATION_BUTTON_FACE_SOUTH: index = 7; break;
-#if defined(EMULATION_VARIANT_SNES)
-        case EMULATION_BUTTON_FACE_NORTH: index = 8; break;
-        case EMULATION_BUTTON_FACE_WEST: index = 9; break;
-        case EMULATION_BUTTON_LEFT_SHOULDER: index = 10; break;
-        case EMULATION_BUTTON_RIGHT_SHOULDER: index = 11; break;
-#endif
-        default: break;
-    }
+    const unsigned index = core_button_index(button);
     if (index < kButtons) host.buttons[port][index] = pressed && value > 0.0f ? 1 : 0;
 }
 
@@ -546,26 +586,14 @@ extern "C" EMSCRIPTEN_KEEPALIVE void Emulation_BrowserSetButton(int port, int bu
         static_cast<emulation_button>(button), value, value > 0.0f);
 }
 
+extern "C" EMSCRIPTEN_KEEPALIVE void Emulation_BrowserSetAxis(int port, int axis, float value) {
+    emulation_host_set_axis(static_cast<unsigned>(std::max(0, port)),
+        static_cast<emulation_axis>(axis), value);
+}
+
 extern "C" EMSCRIPTEN_KEEPALIVE int Emulation_BrowserButtonState(int port, int button) {
     if (port < 0 || static_cast<unsigned>(port) >= kPorts) return 0;
-    unsigned index = static_cast<unsigned>(-1);
-    switch (static_cast<emulation_button>(button)) {
-        case EMULATION_BUTTON_DPAD_UP: index = 0; break;
-        case EMULATION_BUTTON_DPAD_DOWN: index = 1; break;
-        case EMULATION_BUTTON_DPAD_LEFT: index = 2; break;
-        case EMULATION_BUTTON_DPAD_RIGHT: index = 3; break;
-        case EMULATION_BUTTON_SELECT: index = 4; break;
-        case EMULATION_BUTTON_START: index = 5; break;
-        case EMULATION_BUTTON_FACE_EAST: index = 6; break;
-        case EMULATION_BUTTON_FACE_SOUTH: index = 7; break;
-#if defined(EMULATION_VARIANT_SNES)
-        case EMULATION_BUTTON_FACE_NORTH: index = 8; break;
-        case EMULATION_BUTTON_FACE_WEST: index = 9; break;
-        case EMULATION_BUTTON_LEFT_SHOULDER: index = 10; break;
-        case EMULATION_BUTTON_RIGHT_SHOULDER: index = 11; break;
-#endif
-        default: break;
-    }
+    const unsigned index = core_button_index(static_cast<emulation_button>(button));
     return index < kButtons ? host.buttons[port][index] : 0;
 }
 
@@ -608,21 +636,23 @@ extern "C" EMSCRIPTEN_KEEPALIVE int Emulation_BrowserStateOperationStatus(void) 
 int main(int argc, char **argv) {
     const char *system = nullptr;
     const char *media = nullptr;
+    const char *firmware = nullptr;
     const char *persistent = nullptr;
     for (int index = 1; index + 1 < argc; index += 2) {
         if (!std::strcmp(argv[index], "--system")) system = argv[index + 1];
         else if (!std::strcmp(argv[index], "--media")) media = argv[index + 1];
+        else if (!std::strcmp(argv[index], "--firmware-root")) firmware = argv[index + 1];
         else if (!std::strcmp(argv[index], "--persistent-root")) persistent = argv[index + 1];
     }
     if (!system || std::strcmp(system, kSystemName) || !media || !persistent) {
-        std::fprintf(stderr, "usage: emulator --system %s --media FILE --persistent-root DIR\n", kSystemName);
+        std::fprintf(stderr, "usage: emulator --system %s --media FILE [--firmware-root DIR] --persistent-root DIR\n", kSystemName);
         return 2;
     }
     const std::string config = std::string(persistent) + "/config";
     const std::string saves = std::string(persistent) + "/saves";
     const std::string states = std::string(persistent) + "/states";
     const emulation_boot_options options{
-        kBuiltSystem, media, nullptr, persistent, config.c_str(), saves.c_str(), states.c_str()
+        kBuiltSystem, media, firmware, persistent, config.c_str(), saves.c_str(), states.c_str()
     };
     if (!emulation_host_boot(&options)) {
         std::fprintf(stderr, "[emulation-wasm] %s core failed to boot selected media\n", kSystemName);

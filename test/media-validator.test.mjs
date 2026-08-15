@@ -99,6 +99,14 @@ test('bundle validator treats a CUE and every referenced track atomically', asyn
   assert.match(extra.error, /unreferenced file/);
 });
 
+test('PS1 media rejects formats outside the shipped CUE/BIN runtime', async () => {
+  const chd = new Uint8Array(124);
+  chd.set(new TextEncoder().encode('MComprHD'));
+  const result = await validateConsoleMediaBundle(bundle([bundleFile(chd, 'disc.chd')], 'ps1'));
+  assert.equal(result.accepted, false);
+  assert.match(result.error, /exactly one CUE/);
+});
+
 test('PS2 bundle is structurally accepted but deployment cache remains separately fail closed', async () => {
   const iso = new Uint8Array(17 * 2048);
   iso.set([1, 0x43, 0x44, 0x30, 0x30, 0x31, 1], 16 * 2048);

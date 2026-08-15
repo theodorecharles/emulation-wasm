@@ -70,17 +70,20 @@ CHD can follow once random-access reads are proven without expanding the image
 into memory. Memory cards, settings, and states belong in the persistent mount;
 disc tracks do not.
 
-Verified build evidence: Autoconf correctly recognizes Emscripten as a cross
-target when a native `CC_FOR_BUILD` is supplied, and compilation begins. The
-first deterministic failure is the missing Emscripten Zstandard header; FLAC
-and LZO are missing from the target dependency set as well.
+The project-owned Emscripten patch uses the pinned tree's internal Zstandard
+and minilzo implementations. The first media milestone is CUE/BIN, so it omits
+the FLAC-only track reader. The shared browser host mounts one validated 512
+KiB firmware image under Mednafen's three regional aliases, loads the selected
+atomic disc entry, maps DualShock buttons and axes, and keeps memory-card and
+state paths under framework persistence.
 
-Primary blockers: pin and cross-build FLAC, Zstandard, and LZO; reduce the JG
-Makefile's all-systems archive to PS1-only; connect framework-selected media to
-the JG host; add bounded random-access disc reads for entries above the 2 GiB
-browser-cache envelope; and measure 60 Hz performance without a dynamic
-recompiler. Atomic CUE-relative bundle validation is implemented downstream on
-the framework 0.9 media-library contract.
+Remaining release gates are sustained 60 Hz measurement without a dynamic
+recompiler, real-disc compatibility coverage, audio timing, memory growth, and
+runtime verification of memory-card and save-state restore. The build now
+limits the upstream archive to its PS1 module. CHD and entries outside the 1
+GiB whole-file cache envelope wait for bounded random-access media. Atomic
+CUE-relative bundle validation is implemented downstream on the framework 0.9
+media-library contract.
 
 ## PlayStation 2: Play! 0.77
 

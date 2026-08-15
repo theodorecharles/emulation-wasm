@@ -32,7 +32,7 @@ target_include_directories(emulator PRIVATE
 )
 target_compile_features(emulator PRIVATE c_std_11 cxx_std_17)
 target_compile_definitions(emulator PRIVATE ${EMULATION_COMPILE_DEFINITIONS})
-target_compile_options(emulator PRIVATE "SHELL:-sUSE_SDL=2" -fexceptions)
+target_compile_options(emulator PRIVATE "SHELL:-sUSE_SDL=2" -fexceptions ${EMULATION_COMPILE_OPTIONS})
 target_link_libraries(emulator PRIVATE ${EMULATION_CORE_TARGET})
 
 set_target_properties(emulator PROPERTIES
@@ -53,7 +53,7 @@ target_link_options(emulator PRIVATE
   "SHELL:-sMIN_WEBGL_VERSION=2"
   "SHELL:-sMAX_WEBGL_VERSION=2"
   "SHELL:-sEXPORTED_RUNTIME_METHODS=['FS','callMain','setCanvasSize']"
-  "SHELL:-sEXPORTED_FUNCTIONS=['_main','_Emulation_BrowserSetButton','_Emulation_BrowserButtonState','_Emulation_BrowserReleaseAll','_Emulation_BrowserResize','_Emulation_BrowserSaveState','_Emulation_BrowserLoadState','_Emulation_BrowserStateOperationStatus','_Emulation_BrowserShutdown','_Emulation_BrowserRuntimeState','_Emulation_BrowserVideoWidth','_Emulation_BrowserVideoHeight','_Emulation_BrowserFrameCount','_Emulation_BrowserAudioFrameCount','_Emulation_BrowserAudioQueued']"
+  "SHELL:-sEXPORTED_FUNCTIONS=['_main','_Emulation_BrowserSetButton','_Emulation_BrowserSetAxis','_Emulation_BrowserButtonState','_Emulation_BrowserReleaseAll','_Emulation_BrowserResize','_Emulation_BrowserSaveState','_Emulation_BrowserLoadState','_Emulation_BrowserStateOperationStatus','_Emulation_BrowserShutdown','_Emulation_BrowserRuntimeState','_Emulation_BrowserVideoWidth','_Emulation_BrowserVideoHeight','_Emulation_BrowserFrameCount','_Emulation_BrowserAudioFrameCount','_Emulation_BrowserAudioQueued']"
   "SHELL:-sEXPORT_NAME=${EMULATION_FACTORY_NAME}"
   ${EMULATION_LINK_OPTIONS}
 )

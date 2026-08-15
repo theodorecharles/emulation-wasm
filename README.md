@@ -58,9 +58,11 @@ The setup card collects firmware through the same private provisioning flow as
 game media. Current requirements are deliberately small:
 
 - NES and standard SNES cartridges require no firmware.
-- PlayStation requires the 512 KiB regional system images `scph5500.bin`
-  (Japan), `scph5501.bin` (North America), and `scph5502.bin` (Europe). The
-  manifest declares and validates all three before the PS1 runtime is enabled.
+- PlayStation requires one 512 KiB system image. The setup flow recognizes
+  `scph5500.bin`, `scph5501.bin`, `scph5502.bin`, `scph1000.bin`,
+  `scph1001.bin`, `scph1002.bin`, `psxonpsp660.bin`, or `bios.bin`. The adapter
+  validates that single input and presents it under the three regional names
+  expected by Mednafen, so the launcher never asks for three copies.
 - PlayStation 2 uses Play!'s high-level system implementation and requires no
   BIOS image.
 
@@ -92,13 +94,31 @@ startup. Standard gamepad cartridges run; compatibility for database-dependent
 special hardware remains a release gate. NES and SNES therefore remain marked
 **Still in development** despite their executable browser milestones.
 
-The PS1 audit reaches native Emscripten compilation but still needs pinned
-Emscripten builds of FLAC, Zstandard, and LZO plus a PS1-only source target.
-PS2 still needs its new native host, random-access disc transport, and browser
-renderer seam. Neither target emits a placeholder runtime.
+PlayStation now uses the same real Jolly Good browser host with the pinned
+Mednafen JG core. Its build uses Mednafen's vendored Zstandard and minilzo
+sources and omits the FLAC-only audio-track reader; this milestone accepts an
+atomic CUE plus its referenced BIN tracks. It mounts the selected disc and one
+firmware image before native `main()`, maps DualShock buttons and both sticks,
+and keeps memory cards, settings, and save states in the variant-scoped
+persistent tree. The reproducible build limits the pinned upstream archive to
+its PlayStation module.
 
-The framework lock is finalized at 0.9.4, commit
-`c4ad3b9e075f881d32f044299fbfeee703a9169d`. The normal suite keeps the
+This is a source-and-build checkpoint, not a runtime release. The earlier
+all-module archive compiled and linked into the threaded PlayStation browser
+runtime; the final clean rebuild after adding the PSX-only source filter was
+intentionally stopped before completion. Re-run the two PlayStation build
+commands below to close that reproducibility check. No compatible firmware and
+CUE/BIN set was available locally for the final integration run, and browser
+control was intentionally not used. Before this variant can be called Live,
+run the PlayStation acceptance steps in the runbook with supplied media and
+verify first boot, sustained frame and audio pacing, DualShock input,
+memory-card persistence across a restart, and save-state restore.
+
+PS2 still needs its new native host, random-access disc transport, and browser
+renderer seam. It emits no placeholder runtime and remains fail closed.
+
+The framework lock is finalized at 0.9.6, commit
+`ad0226db55a2925bb250c6e31ca6786bd0dc73bd`. The normal suite keeps the
 console-then-game picker. Deployments may optionally open a known entry with a
 `?game=<variant>&media=<entry-id>` URL or lock one with `WASM_GAME_MEDIA`.
 
@@ -109,13 +129,15 @@ npm run fetch:sources
 # Reproduce the native archive milestones:
 VARIANT=nes EMSDK_DIR=/path/to/emsdk npm run build:core
 VARIANT=snes EMSDK_DIR=/path/to/emsdk npm run build:core
+VARIANT=ps1 EMSDK_DIR=/path/to/emsdk npm run build:core
 
 # Build a browser runtime after its native archive:
 VARIANT=nes EMSDK_DIR=/path/to/emsdk ./scripts/build-web.sh
 VARIANT=snes EMSDK_DIR=/path/to/emsdk ./scripts/build-web.sh
+VARIANT=ps1 EMSDK_DIR=/path/to/emsdk ./scripts/build-web.sh
 
 # Build only images whose real artifacts are present:
-DOCKER_TAG=dev ./scripts/build-images.sh nes snes
+DOCKER_TAG=dev ./scripts/build-images.sh nes snes ps1
 ```
 
 Do not submit this browser integration or its patches to any upstream core

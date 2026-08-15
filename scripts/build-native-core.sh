@@ -63,10 +63,22 @@ case "${variant}" in
     archive="${repo_dir}/vendor/bsnes-jg/bsnes/libbsnes-jg.a"
     ;;
   ps1)
-    printf '%s\n' \
-      'PS1 core audit reached Emscripten compilation, then stopped at the cross-built FLAC, Zstandard, and LZO dependency seam.' \
-      'Add pinned Emscripten dependency builds and limit Mednafen JG to the PS1 modules before enabling this target.' >&2
-    exit 1
+    patch_file="${repo_dir}/patches/mednafen-jg/0001-emscripten-internal-codecs.patch"
+    if git -C "${repo_dir}/vendor/mednafen-jg" apply --reverse --check "${patch_file}" 2>/dev/null; then
+      : # already applied
+    elif git -C "${repo_dir}/vendor/mednafen-jg" apply --check "${patch_file}"; then
+      git -C "${repo_dir}/vendor/mednafen-jg" apply "${patch_file}"
+    else
+      printf 'Mednafen JG Emscripten dependency patch does not apply cleanly.\n' >&2
+      exit 1
+    fi
+    emmake make -C "${repo_dir}/vendor/mednafen-jg/jollygood" clean
+    emmake make -C "${repo_dir}/vendor/mednafen-jg/jollygood" \
+      "${common_make_args[@]}" \
+      MEDNAFEN_JG_PSX_ONLY=1 \
+      "CFLAGS=-O2 -sUSE_ZLIB=1" \
+      "CXXFLAGS=-O2 -sUSE_ZLIB=1 -fexceptions"
+    archive="${repo_dir}/vendor/mednafen-jg/jollygood/mednafen/libmednafen-jg.a"
     ;;
   ps2)
     printf '%s\n' \

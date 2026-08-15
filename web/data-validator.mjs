@@ -104,13 +104,6 @@ async function validatePs1Firmware({ size }) {
   return Object.freeze({ accepted: true, identity: 'ps1-firmware' });
 }
 
-async function validateChd({ name, size, policy, read, digest }) {
-  if (lowerExtension(name) !== 'chd') return reject('expected a CHD image');
-  if (!Number.isSafeInteger(size) || size < 124 || size > 8 * 1024 * 1024 * 1024) return reject('CHD size is outside the supported envelope');
-  if (ascii(await read(0, 8)) !== 'MComprHD') return reject('CHD header is missing');
-  return Object.freeze({ accepted: true, identity: 'chd-image', fingerprint: await optionalFingerprint({ policy, digest }) });
-}
-
 async function validatePs2Iso({ name, size, policy, read, digest }) {
   if (lowerExtension(name) !== 'iso') return reject('expected a PlayStation 2 ISO image');
   if (!Number.isSafeInteger(size) || size < 16 * 2048 + 7 || size > 16 * 1024 * 1024 * 1024) return reject('ISO size is outside the supported envelope');
@@ -126,7 +119,6 @@ export async function validateConsoleMedia(request) {
     case 'cue-sheet': return validateCue(request);
     case 'disc-track': return validateDiscTrack(request);
     case 'ps1-firmware': return validatePs1Firmware(request);
-    case 'chd-image': return validateChd(request);
     case 'ps2-iso': return validatePs2Iso(request);
     default: return reject('unsupported console media policy');
   }
@@ -168,14 +160,6 @@ export async function validateConsoleMediaBundle({ files, policy, file }) {
 
   if (system === 'ps1') {
     const byFoldedName = new Map(files.map(entry => [entry.name.toLowerCase(), entry]));
-    const chdFiles = files.filter(entry => lowerExtension(entry.name) === 'chd');
-    if (chdFiles.length) {
-      if (files.length !== 1) return reject('a PlayStation CHD entry must contain exactly one file');
-      const result = await validateConsoleMedia(singleFileRequest(chdFiles[0], 'chd-image'));
-      if (!result.accepted) return result;
-      return acceptedBundle(chdFiles[0].name, mediaLabel(chdFiles[0].name), system, 'chd', 1, result.identity);
-    }
-
     const cueFiles = files.filter(entry => lowerExtension(entry.name) === 'cue');
     if (cueFiles.length !== 1) return reject('a PlayStation track bundle must contain exactly one CUE sheet');
     const cue = cueFiles[0];

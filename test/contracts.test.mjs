@@ -73,8 +73,10 @@ test('framework 0.9 normalizes the active fixed-plus-media suite fail closed', (
   assert.equal(manifests.get('nes').files.length, 0);
   assert.equal(manifests.get('nes').mediaLibrary.minimumEntries, 1);
   assert.equal(manifests.get('snes').mediaLibrary.maxFilesPerEntry, 1);
-  assert.deepEqual(manifests.get('ps1').files.map(file => file.name), [
-    'scph5500.bin', 'scph5501.bin', 'scph5502.bin'
+  assert.deepEqual(manifests.get('ps1').files.map(file => file.name), ['scph5500.bin']);
+  assert.deepEqual(manifests.get('ps1').files[0].names, [
+    'scph5500.bin', 'scph5501.bin', 'scph5502.bin',
+    'scph1000.bin', 'scph1001.bin', 'scph1002.bin', 'psxonpsp660.bin', 'bios.bin'
   ]);
   assert.equal(manifests.get('ps1').mediaLibrary.validator.export, 'validateConsoleMediaBundle');
   assert.equal(manifests.get('ps2').mediaLibrary.maxBrowserCacheBytes, 0,
@@ -87,6 +89,11 @@ test('adapter uses the released controller, persistence, and selected-media cont
   assert.match(adapter, /controllerChanged\(detail, context\)/);
   assert.doesNotMatch(adapter, /controllerInput|controllerConnected|controllerDisconnected/);
   assert.match(adapter, /context\.dataClient\.media\.load/);
+  assert.match(adapter, /context\.dataClient\.load/);
+  assert.match(adapter, /\['scph5500\.bin', 'scph5501\.bin', 'scph5502\.bin'\]/,
+    'one validated firmware input is mounted under every Mednafen regional alias');
+  assert.match(adapter, /_Emulation_BrowserSetAxis/,
+    'PS1 analog sticks must cross the native adapter boundary');
   assert.match(adapter, /await context\.persistence\.attach/);
   assert.match(adapter, /context\.framework\.mountOwnerFiles/);
   assert.match(adapter, /requiresRandomAccessMedia/);
@@ -119,12 +126,15 @@ test('native browser host links the framework persistence backend', () => {
   assert.match(cmake, /-sDISABLE_EXCEPTION_CATCHING=0/);
   assert.match(cmake, /-fexceptions/);
   assert.match(cmake, /_Emulation_BrowserAudioFrameCount/);
+  assert.match(cmake, /_Emulation_BrowserSetAxis/);
   assert.match(cmake, /_Emulation_BrowserStateOperationStatus/);
   const host = fs.readFileSync(path.join(repoDir, 'engine/src/jg_browser_host.cpp'), 'utf8');
   assert.match(host, /jg_setup_audio\(\);[\s\S]*jg_game_load\(\)/,
     'audio buffers/spec must exist before a core creates streams during game load');
   assert.match(host, /pending_state_operation[\s\S]*emulation_host_save_state/,
     'browser save requests must serialize inside the native frame loop');
+  assert.match(host, /jg_get_coreinfo\(kCoreSystemName\)/,
+    'the shared host must select the requested subsystem before core initialization');
   const snes = fs.readFileSync(path.join(repoDir, 'cmake/variants/snes.cmake'), 'utf8');
   assert.match(snes, /-sASYNCIFY=1/);
   for (const database of ['boards.bml']) {
@@ -133,6 +143,11 @@ test('native browser host links the framework persistence backend', () => {
   for (const database of ['SuperFamicom.bml', 'BSMemory.bml', 'SufamiTurbo.bml']) {
     assert.match(snes, new RegExp(`empty-snes-database\\.bml@/core/${database.replace('.', '\\.')}`));
   }
+  const ps1 = fs.readFileSync(path.join(repoDir, 'cmake/variants/ps1.cmake'), 'utf8');
+  assert.match(ps1, /libmednafen-jg\.a/);
+  assert.match(ps1, /-sPTHREAD_POOL_SIZE=2/);
+  assert.match(host, /EMULATION_VARIANT_PS1/);
+  assert.match(host, /firmware_root/);
 });
 
 test('normal launcher and README copy avoid storage boilerplate', () => {
@@ -159,7 +174,11 @@ test('native core builder exposes only verified milestones', () => {
   const fiberPatch = fs.readFileSync(path.join(repoDir, 'patches/bsnes-jg/0001-emscripten-fiber-backend.patch'), 'utf8');
   assert.match(fiberPatch, /emscripten_fiber_init_from_current_context/);
   assert.match(fiberPatch, /emscripten_fiber_swap/);
-  assert.match(script, /PS1 core audit reached Emscripten compilation/);
+  assert.match(script, /mednafen-jg\/jollygood\/mednafen\/libmednafen-jg\.a/);
+  assert.match(script, /0001-emscripten-internal-codecs\.patch/);
+  const mednafenPatch = fs.readFileSync(path.join(repoDir, 'patches/mednafen-jg/0001-emscripten-internal-codecs.patch'), 'utf8');
+  assert.match(mednafenPatch, /zstd\/decompress\/zstd_decompress\.c/);
+  assert.match(mednafenPatch, /defined\(__EMSCRIPTEN__\)/);
   assert.match(script, /existing Play! browser host is intentionally excluded/);
 });
 
@@ -172,12 +191,12 @@ test('Play native build policy excludes its existing browser host', () => {
   assert.doesNotMatch(runtimeSources, /js\/play_browser|Source\/ui_js|generated Play\.wasm/);
 });
 
-test('framework lock names the tested 0.9.4 release exactly', () => {
+test('framework lock names the tested 0.9.6 release exactly', () => {
   const lock = readJson('framework-lock.json');
-  assert.equal(lock.version, '0.9.4');
+  assert.equal(lock.version, '0.9.6');
   assert.equal(lock.status, 'released');
   assert.match(lock.commit, /^[0-9a-f]{40}$/);
-  assert.equal(lock.commit, 'c4ad3b9e075f881d32f044299fbfeee703a9169d');
+  assert.equal(lock.commit, 'ad0226db55a2925bb250c6e31ca6786bd0dc73bd');
   assert.ok(lock.requiredContracts.includes('variant-scoped-persistence'));
   assert.ok(lock.requiredContracts.includes('launch-card-controller-connection'));
   assert.ok(lock.requiredContracts.includes('media-library-provisioning'));
@@ -185,4 +204,5 @@ test('framework lock names the tested 0.9.4 release exactly', () => {
   assert.ok(lock.requiredContracts.includes('selected-media-browser-cache'));
   assert.ok(lock.requiredContracts.includes('bounded-storage-durability'));
   assert.ok(lock.requiredContracts.includes('direct-media-selection'));
+  assert.ok(lock.requiredContracts.includes('bounded-parallel-media-restore'));
 });

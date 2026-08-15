@@ -6,6 +6,7 @@
     stateBeforeContextLoss: 'launcher',
     module: null,
     context: null,
+    dataManifest: null,
     controllerProfile: null,
     pressedActions: new Set(),
     nativeLog: [],
@@ -33,7 +34,16 @@
     'snes.y': 6, 'snes.x': 7,
     'snes.l': 8, 'snes.r': 9,
     'nes.select': 12, 'snes.select': 12,
-    'nes.start': 13, 'snes.start': 13
+    'nes.start': 13, 'snes.start': 13,
+    'ps1.up': 0, 'ps1.down': 1, 'ps1.left': 2, 'ps1.right': 3,
+    'ps1.cross': 4, 'ps1.circle': 5, 'ps1.square': 6, 'ps1.triangle': 7,
+    'ps1.l1': 8, 'ps1.r1': 9, 'ps1.l2': 10, 'ps1.r2': 11,
+    'ps1.select': 12, 'ps1.start': 13, 'ps1.l3': 14, 'ps1.r3': 15
+  });
+
+  const nativeAxes = Object.freeze({
+    'ps1.left.x': 0, 'ps1.left.y': 1,
+    'ps1.right.x': 2, 'ps1.right.y': 3
   });
 
   function unavailable(context, reason) {
@@ -46,12 +56,62 @@
     return module.controllerProfileFor(context.variant);
   }
 
+  async function loadDataManifest(context) {
+    if (runtime.dataManifest) return runtime.dataManifest;
+    const response = await fetch('/wasm-game-data.json', { cache: 'no-store' });
+    if (!response.ok) throw new Error(`Console-data manifest failed with HTTP ${response.status}.`);
+    const root = await response.json();
+    const selected = root.variants?.[context.variant];
+    if (!selected || !Array.isArray(selected.files)) {
+      throw new Error(`Console-data manifest has no ${context.variant} policy.`);
+    }
+    runtime.dataManifest = Object.freeze({
+      namespace: String(selected.namespace || `${root.namespace}-${context.variant}`),
+      version: String(selected.version || root.version),
+      files: Object.freeze(selected.files.map(file => Object.freeze({ ...file })))
+    });
+    return runtime.dataManifest;
+  }
+
+  async function loadFixedData(context) {
+    const policy = await loadDataManifest(context);
+    if (!policy.files.length) return null;
+    const dataSet = context.framework.createOwnerDataSet(policy);
+    return context.dataClient.load(dataSet, {
+      onProgress(detail) {
+        const count = Math.max(1, Number(detail.total) || 1);
+        const index = Math.max(0, Number(detail.index) || 0);
+        context.setLoading('Loading console firmware…', detail.name || '', 8 + Math.round((index / count) * 12));
+      }
+    });
+  }
+
+  async function mountPs1Firmware(context, fixedData) {
+    if (context.variant !== 'ps1') return null;
+    if (!fixedData || fixedData.entries.length !== 1) {
+      throw new Error('PlayStation requires one validated 512 KiB firmware image.');
+    }
+    const source = fixedData.entries[0];
+    const aliases = ['scph5500.bin', 'scph5501.bin', 'scph5502.bin'].map(mountName => ({
+      ...source, mountName
+    }));
+    return context.framework.mountOwnerFiles(runtime.module, aliases, {
+      root: '/firmware', preservePaths: false, mode: 'memfs'
+    });
+  }
+
   function nativeInput(action, value, pressed) {
     if (!action) return;
     if (pressed || Math.abs(Number(value) || 0) > 0.0001) runtime.pressedActions.add(action);
     else runtime.pressedActions.delete(action);
+    if (!runtime.module) return;
+    const axis = nativeAxes[action];
+    if (axis !== undefined && typeof runtime.module._Emulation_BrowserSetAxis === 'function') {
+      runtime.module._Emulation_BrowserSetAxis(0, axis, Math.max(-1, Math.min(1, Number(value) || 0)));
+      return;
+    }
     const button = nativeButtons[action];
-    if (!runtime.module || button === undefined || typeof runtime.module._Emulation_BrowserSetButton !== 'function') return;
+    if (button === undefined || typeof runtime.module._Emulation_BrowserSetButton !== 'function') return;
     runtime.module._Emulation_BrowserSetButton(0, button, pressed ? Math.max(0, Number(value) || 0) : 0);
   }
 
@@ -160,6 +220,7 @@
   globalThis.WasmGameAdapter = Object.freeze({
     async init(context) {
       runtime.context = context;
+      await loadDataManifest(context);
       runtime.controllerProfile = await loadControllerProfile(context);
       context.elements.canvas.addEventListener('contextmenu', event => event.preventDefault());
       globalThis.addEventListener('keydown', event => keyboardInput(event, true));
@@ -203,6 +264,7 @@
             `${context.variant} requires the range-backed random-access media contract before it can start.`);
         }
 
+        const fixedData = await loadFixedData(context);
         const media = await context.dataClient.media.load(undefined, {
           onProgress(detail) {
             const count = Math.max(1, Number(detail.total) || 1);
@@ -242,6 +304,7 @@
         for (const name of ['config', 'saves', 'states', 'screenshots']) {
           ensureDirectory(runtime.module.FS, `${persistent.root}/${name}`);
         }
+        await mountPs1Firmware(context, fixedData);
         const mounted = await context.framework.mountOwnerFiles(runtime.module, media.entries, {
           root: '/media', preservePaths: true, mode: 'memfs',
           onProgress: detail => context.setLoading('Mounting selected media…', detail.path || '', 55)
@@ -253,6 +316,7 @@
         runtime.module.callMain([
           '--system', context.variant,
           '--media', primary,
+          ...(context.variant === 'ps1' ? ['--firmware-root', '/firmware'] : []),
           '--persistent-root', persistent.root
         ]);
         if (runtime.module._Emulation_BrowserRuntimeState?.() !== 2) {
