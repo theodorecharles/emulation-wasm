@@ -1,7 +1,7 @@
 {
   "name": "wasm-game-framework",
-  "version": "0.9.1",
-  "commit": "68bfbd1dbc0104084c7760e486b7437d4c7bb90e",
+  "version": "0.9.2",
+  "commit": "53bc7e6eeef1ae35dcf3b25dea4e3ec0ab46726f",
   "status": "released",
   "requiredContracts": [
     "variant-scoped-persistence",
@@ -9,6 +9,7 @@
     "adapter-owned-controller-mapping",
     "media-library-provisioning",
     "atomic-multi-file-media",
-    "selected-media-browser-cache"
+    "selected-media-browser-cache",
+    "bounded-storage-durability"
   ]
 }

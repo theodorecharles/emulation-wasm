@@ -26,10 +26,18 @@ if [[ -z "${WASM_GAME_FRAMEWORK_IMAGE:-}" ]]; then
 fi
 [[ -z "${namespace}" ]] || namespace="${namespace%/}/"
 
-node --input-type=module - "${repo_dir}/images.json" <<'NODE' |
+node --input-type=module - "${repo_dir}/images.json" "$@" <<'NODE' |
 import fs from 'node:fs';
 const config = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-for (const image of config.images) process.stdout.write(`${image.name}\t${image.variant}\n`);
+const requested = process.argv.slice(3);
+const known = new Set(config.images.flatMap(image => [image.name, image.variant]));
+for (const value of requested) {
+  if (!known.has(value)) throw new Error(`unknown image or variant: ${value}`);
+}
+const selected = requested.length
+  ? config.images.filter(image => requested.includes(image.name) || requested.includes(image.variant))
+  : config.images;
+for (const image of selected) process.stdout.write(`${image.name}\t${image.variant}\n`);
 NODE
 while IFS=$'\t' read -r image variant; do
   site_dir="${repo_dir}/.work/site-${variant}"

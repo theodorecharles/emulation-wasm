@@ -46,11 +46,11 @@ profile. The adapter owns the mapping from normalized physical controls to the
 emulated console. Console adapters use `custom` mode and write directly to the
 native virtual-pad state; they do not synthesize keyboard events.
 
-Save RAM, memory cards, save states, emulator settings, and controller mapping
-overrides live under a variant-scoped persistent filesystem. Restore completes
-before a core starts, writes are debounced and periodic, and page-hide triggers
-a final flush. ROM, disc-image, and firmware storage is separate from mutable
-save data.
+Save RAM, memory cards, save states, and native emulator settings live under a
+variant-scoped persistent filesystem. The framework separately persists the
+selected controller and launcher preferences. Restore completes before a core
+starts, writes are debounced and periodic, and page-hide triggers a final
+flush. ROM, disc-image, and firmware storage is separate from mutable save data.
 
 No ROM, disc image, firmware image, memory card, or save file is tracked or
 included in a container image. Framework 0.9 now provides fixed firmware
@@ -62,21 +62,27 @@ backed native filesystem rather than whole-file browser caching.
 
 ## Build state
 
-The repository currently provides reproducible source locks, the variant and
-image contracts, adapter-owned controller profiles, persistence paths, source
-fetching, build gates, and contract tests. It intentionally refuses to publish
-placeholder images.
+NES and SNES now share a real Jolly Good API browser host built from their
+locked native source. The host supplies SDL video, Web Audio through SDL,
+keyboard and framework-controller input, framework-owned responsive sizing,
+and an IDBFS-backed persistent tree that is restored before native `main()`.
+Save RAM is committed when the cartridge unloads; host settings and explicit
+save states use the same variant-scoped tree.
 
-Nestopia JG and bsnes-jg have both compiled from their locked native source to
-Emscripten static archives. That proves the core/toolchain boundary for NES and
-SNES; it does not claim a browser runtime. The PS1 audit reaches native
-Emscripten compilation but still needs pinned Emscripten builds of FLAC,
-Zstandard, and LZO plus a PS1-only source target. PS2 still needs its new native
-host, random-access disc transport, and browser renderer seam.
+The SNES build carries one project-owned native patch that maps bsnes-jg's
+libco threads to Emscripten fibers. It deliberately uses bsnes's cartridge
+heuristics instead of loading the large upstream compatibility database at
+startup. Standard gamepad cartridges run; compatibility for database-dependent
+special hardware remains a release gate. NES and SNES therefore remain marked
+**Still in development** despite their executable browser milestones.
 
-A variant becomes image-buildable only after its native host produces both
-`emulator.js` and `emulator.wasm`. The framework lock is finalized at 0.9.1,
-commit `68bfbd1dbc0104084c7760e486b7437d4c7bb90e`.
+The PS1 audit reaches native Emscripten compilation but still needs pinned
+Emscripten builds of FLAC, Zstandard, and LZO plus a PS1-only source target.
+PS2 still needs its new native host, random-access disc transport, and browser
+renderer seam. Neither target emits a placeholder runtime.
+
+The framework lock is finalized at 0.9.2, commit
+`53bc7e6eeef1ae35dcf3b25dea4e3ec0ab46726f`.
 
 ```bash
 npm test
@@ -86,9 +92,12 @@ npm run fetch:sources
 VARIANT=nes EMSDK_DIR=/path/to/emsdk npm run build:core
 VARIANT=snes EMSDK_DIR=/path/to/emsdk npm run build:core
 
-# After the native host milestone:
+# Build a browser runtime after its native archive:
 VARIANT=nes EMSDK_DIR=/path/to/emsdk ./scripts/build-web.sh
-DOCKER_TAG=dev ./scripts/build-images.sh
+VARIANT=snes EMSDK_DIR=/path/to/emsdk ./scripts/build-web.sh
+
+# Build only images whose real artifacts are present:
+DOCKER_TAG=dev ./scripts/build-images.sh nes snes
 ```
 
 Do not submit this browser integration or its patches to any upstream core

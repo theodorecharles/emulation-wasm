@@ -26,8 +26,13 @@ if(NOT EMULATION_CORE_TARGET OR NOT EMULATION_HOST_SOURCES)
 endif()
 
 add_executable(emulator ${EMULATION_HOST_SOURCES})
-target_include_directories(emulator PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/engine/include")
+target_include_directories(emulator PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/engine/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/vendor/jolly-good-api"
+)
 target_compile_features(emulator PRIVATE c_std_11 cxx_std_17)
+target_compile_definitions(emulator PRIVATE ${EMULATION_COMPILE_DEFINITIONS})
+target_compile_options(emulator PRIVATE "SHELL:-sUSE_SDL=2" -fexceptions)
 target_link_libraries(emulator PRIVATE ${EMULATION_CORE_TARGET})
 
 set_target_properties(emulator PROPERTIES
@@ -36,13 +41,19 @@ set_target_properties(emulator PROPERTIES
 )
 
 target_link_options(emulator PRIVATE
+  "SHELL:-sASSERTIONS=1"
+  "SHELL:-sDISABLE_EXCEPTION_CATCHING=0"
   "SHELL:-sMODULARIZE=1"
   "SHELL:-sEXPORT_ES6=0"
   "SHELL:-sALLOW_MEMORY_GROWTH=1"
   "SHELL:-sEXIT_RUNTIME=0"
-  "SHELL:-sFILESYSTEM=1"
+  "SHELL:-sFORCE_FILESYSTEM=1"
+  "SHELL:-lidbfs.js"
   "SHELL:-sUSE_SDL=2"
   "SHELL:-sMIN_WEBGL_VERSION=2"
   "SHELL:-sMAX_WEBGL_VERSION=2"
-  "SHELL:-sEXPORTED_RUNTIME_METHODS=['FS','callMain']"
+  "SHELL:-sEXPORTED_RUNTIME_METHODS=['FS','callMain','setCanvasSize']"
+  "SHELL:-sEXPORTED_FUNCTIONS=['_main','_Emulation_BrowserSetButton','_Emulation_BrowserButtonState','_Emulation_BrowserReleaseAll','_Emulation_BrowserResize','_Emulation_BrowserSaveState','_Emulation_BrowserLoadState','_Emulation_BrowserStateOperationStatus','_Emulation_BrowserShutdown','_Emulation_BrowserRuntimeState','_Emulation_BrowserVideoWidth','_Emulation_BrowserVideoHeight','_Emulation_BrowserFrameCount','_Emulation_BrowserAudioFrameCount','_Emulation_BrowserAudioQueued']"
+  "SHELL:-sEXPORT_NAME=${EMULATION_FACTORY_NAME}"
+  ${EMULATION_LINK_OPTIONS}
 )

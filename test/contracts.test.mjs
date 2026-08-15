@@ -38,6 +38,9 @@ test('manifest declares framework-owned persistence and custom controller policy
   assert.equal(manifest.persistence.root, '/persistent/{variant}');
   assert.equal(manifest.persistence.requestDurability, true);
   assert.ok(manifest.persistence.intervalMs > manifest.persistence.debounceMs);
+  assert.equal(manifest.displayMode, '4:3');
+  assert.equal(manifest.syncBackbuffer, false,
+    'SDL owns the backing store while the framework owns the 4:3 CSS rectangle');
 });
 
 test('adapter profiles cover each variant and preserve analog PS2 values', () => {
@@ -87,9 +90,49 @@ test('adapter uses the released controller, persistence, and selected-media cont
   assert.match(adapter, /await context\.persistence\.attach/);
   assert.match(adapter, /context\.framework\.mountOwnerFiles/);
   assert.match(adapter, /requiresRandomAccessMedia/);
+  assert.match(adapter, /resumeNativeAudio\(runtime\.module\)/);
+  assert.match(adapter, /context\.showRuntime\('loading'\)[\s\S]*runtime\.module\.callMain/,
+    'SDL must not initialize against a hidden zero-size canvas');
+  assert.match(adapter, /Emulation_BrowserResize\?\.\(detail\.cssWidth, detail\.cssHeight\)/,
+    'native SDL receives framework-computed logical dimensions');
+  assert.match(adapter, /setCanvasSize\?\.\(detail\.cssWidth, detail\.cssHeight/,
+    'native-managed canvas backing follows the same framework-computed rectangle');
+  assert.doesNotMatch(adapter, /setCanvasSize\(detail\.requestedWidth/,
+    'the adapter must not overwrite the framework/SDL backing store with raw viewport dimensions');
+  assert.match(adapter, /setTimeout\(finish, 250\)/,
+    'a browser that never settles AudioContext.resume() must not deadlock launch');
+  assert.match(adapter, /runtime\.nativeLog\.slice\(-8\)\.join/,
+    'native startup failures must preserve their actionable diagnostic tail');
   const staging = fs.readFileSync(path.join(repoDir, 'scripts/prepare-site.mjs'), 'utf8');
   assert.match(staging, /'wasm-game-data\.json'/,
     'every suite and locked image must ship the active declarative data policy');
+  const images = fs.readFileSync(path.join(repoDir, 'scripts/build-images.sh'), 'utf8');
+  assert.match(images, /requested = process\.argv\.slice\(3\)/,
+    'development builds can select only variants with real runtime artifacts');
+});
+
+test('native browser host links the framework persistence backend', () => {
+  const cmake = fs.readFileSync(path.join(repoDir, 'CMakeLists.txt'), 'utf8');
+  assert.match(cmake, /-sFORCE_FILESYSTEM=1/);
+  assert.match(cmake, /-lidbfs\.js/);
+  assert.match(cmake, /'setCanvasSize'/);
+  assert.match(cmake, /-sDISABLE_EXCEPTION_CATCHING=0/);
+  assert.match(cmake, /-fexceptions/);
+  assert.match(cmake, /_Emulation_BrowserAudioFrameCount/);
+  assert.match(cmake, /_Emulation_BrowserStateOperationStatus/);
+  const host = fs.readFileSync(path.join(repoDir, 'engine/src/jg_browser_host.cpp'), 'utf8');
+  assert.match(host, /jg_setup_audio\(\);[\s\S]*jg_game_load\(\)/,
+    'audio buffers/spec must exist before a core creates streams during game load');
+  assert.match(host, /pending_state_operation[\s\S]*emulation_host_save_state/,
+    'browser save requests must serialize inside the native frame loop');
+  const snes = fs.readFileSync(path.join(repoDir, 'cmake/variants/snes.cmake'), 'utf8');
+  assert.match(snes, /-sASYNCIFY=1/);
+  for (const database of ['boards.bml']) {
+    assert.match(snes, new RegExp(`${database.replace('.', '\\.')}@/core/${database.replace('.', '\\.')}`));
+  }
+  for (const database of ['SuperFamicom.bml', 'BSMemory.bml', 'SufamiTurbo.bml']) {
+    assert.match(snes, new RegExp(`empty-snes-database\\.bml@/core/${database.replace('.', '\\.')}`));
+  }
 });
 
 test('normal launcher and README copy avoid storage boilerplate', () => {
@@ -112,6 +155,10 @@ test('native core builder exposes only verified milestones', () => {
   assert.match(script, /nestopia-jg\/nestopia\/libnestopia-jg\.a/);
   assert.match(script, /bsnes-jg\/bsnes\/libbsnes-jg\.a/);
   assert.match(script, /USE_VENDORED_SAMPLERATE=1/);
+  assert.match(script, /0001-emscripten-fiber-backend\.patch/);
+  const fiberPatch = fs.readFileSync(path.join(repoDir, 'patches/bsnes-jg/0001-emscripten-fiber-backend.patch'), 'utf8');
+  assert.match(fiberPatch, /emscripten_fiber_init_from_current_context/);
+  assert.match(fiberPatch, /emscripten_fiber_swap/);
   assert.match(script, /PS1 core audit reached Emscripten compilation/);
   assert.match(script, /existing Play! browser host is intentionally excluded/);
 });
@@ -125,15 +172,16 @@ test('Play native build policy excludes its existing browser host', () => {
   assert.doesNotMatch(runtimeSources, /js\/play_browser|Source\/ui_js|generated Play\.wasm/);
 });
 
-test('framework lock names the tested 0.9.1 release exactly', () => {
+test('framework lock names the tested 0.9.2 release exactly', () => {
   const lock = readJson('framework-lock.json');
-  assert.equal(lock.version, '0.9.1');
+  assert.equal(lock.version, '0.9.2');
   assert.equal(lock.status, 'released');
   assert.match(lock.commit, /^[0-9a-f]{40}$/);
-  assert.equal(lock.commit, '68bfbd1dbc0104084c7760e486b7437d4c7bb90e');
+  assert.equal(lock.commit, '53bc7e6eeef1ae35dcf3b25dea4e3ec0ab46726f');
   assert.ok(lock.requiredContracts.includes('variant-scoped-persistence'));
   assert.ok(lock.requiredContracts.includes('launch-card-controller-connection'));
   assert.ok(lock.requiredContracts.includes('media-library-provisioning'));
   assert.ok(lock.requiredContracts.includes('atomic-multi-file-media'));
   assert.ok(lock.requiredContracts.includes('selected-media-browser-cache'));
+  assert.ok(lock.requiredContracts.includes('bounded-storage-durability'));
 });

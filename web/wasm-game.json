@@ -17,7 +17,7 @@
   "canvasWidth": 960,
   "canvasHeight": 720,
   "pixelated": true,
-  "syncBackbuffer": true,
+  "syncBackbuffer": false,
   "resizeTransition": "immediate",
   "controller": {
     "mode": "custom",

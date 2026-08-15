@@ -46,6 +46,15 @@ case "${variant}" in
     archive="${repo_dir}/vendor/nestopia-jg/nestopia/libnestopia-jg.a"
     ;;
   snes)
+    patch_file="${repo_dir}/patches/bsnes-jg/0001-emscripten-fiber-backend.patch"
+    if git -C "${repo_dir}/vendor/bsnes-jg" apply --reverse --check "${patch_file}" 2>/dev/null; then
+      : # already applied
+    elif git -C "${repo_dir}/vendor/bsnes-jg" apply --check "${patch_file}"; then
+      git -C "${repo_dir}/vendor/bsnes-jg" apply "${patch_file}"
+    else
+      printf 'bsnes-jg Emscripten fiber patch does not apply cleanly.\n' >&2
+      exit 1
+    fi
     # Upstream's vendored-samplerate rules do not create this nested directory.
     # Keep the workaround outside the source patch set and make it repeatable.
     mkdir -p "${repo_dir}/vendor/bsnes-jg/objs/deps/libsamplerate"

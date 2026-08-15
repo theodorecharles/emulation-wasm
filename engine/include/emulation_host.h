@@ -45,6 +45,7 @@ struct emulation_boot_options {
     enum emulation_system system;
     const char *media_path;
     const char *firmware_path;
+    const char *persistent_root;
     const char *config_path;
     const char *save_path;
     const char *state_path;
